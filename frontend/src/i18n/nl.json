@@ -308,7 +308,18 @@
       "confirmer": "Bevestigen",
       "annuler": "Annuleren",
       "honorer": "Bezoek afgelegd",
-      "classer": "Zonder gevolg klasseren"
+      "classer": "Zonder gevolg klasseren",
+      "deplacer": "Verplaatsen"
+    },
+    "deplacement": {
+      "titre": "Bezoek verplaatsen",
+      "explicationMembre": "Kies een ander vrij tijdslot. Uw oude tijdslot komt weer vrij en de makelaar wordt per e-mail verwittigd.",
+      "explicationAgent": "Kies een ander vrij tijdslot in uw agenda. Het oude tijdslot komt weer vrij en het lid wordt per e-mail verwittigd.",
+      "aucun": "Geen ander vrij tijdslot in de komende weken.",
+      "nouvelleDate": "Nieuwe datum",
+      "valider": "Bezoek hierheen verplaatsen",
+      "fermer": "Huidige datum behouden",
+      "reussi": "Bezoek verplaatst naar {{date}}. Het oude tijdslot is opnieuw vrij."
     },
     "confirmerAnnulation": "Deze afspraak annuleren?",
     "confirmerAnnulationPayee": "Deze afspraak annuleren? De betaling van het premium tijdslot wordt terugbetaald.",

@@ -308,7 +308,18 @@
       "confirmer": "Confirmer",
       "annuler": "Annuler",
       "honorer": "Visite effectuée",
-      "classer": "Classer sans suite"
+      "classer": "Classer sans suite",
+      "deplacer": "Déplacer"
+    },
+    "deplacement": {
+      "titre": "Déplacer la visite",
+      "explicationMembre": "Choisissez un autre créneau libre. Votre ancien créneau redevient libre et l’agent est prévenu par e-mail.",
+      "explicationAgent": "Choisissez un autre créneau libre de votre agenda. L’ancien créneau redevient libre et le membre est prévenu par e-mail.",
+      "aucun": "Aucun autre créneau libre dans les prochaines semaines.",
+      "nouvelleDate": "Nouvelle date",
+      "valider": "Déplacer la visite ici",
+      "fermer": "Garder la date actuelle",
+      "reussi": "Visite déplacée au {{date}}. L’ancien créneau est de nouveau libre."
     },
     "confirmerAnnulation": "Annuler ce rendez-vous ?",
     "confirmerAnnulationPayee": "Annuler ce rendez-vous ? Le paiement du créneau premium sera remboursé.",

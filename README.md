@@ -169,6 +169,11 @@ Un agent qui n'est plus disponible (maladie, congé, empêchement) retire une pl
 période. Si des visites y sont déjà prévues, le site le lui signale et attend sa confirmation ; elles sont alors
 annulées, chaque membre est prévenu par e-mail et un créneau payé est remboursé (règle RA16).
 
+Le membre et l'agent peuvent tous deux déplacer une visite à venir vers un autre créneau libre du même type,
+gratuit ou premium. Seule la date change : le statut et le paiement restent, l'ancien créneau redevient libre et
+l'autre personne est prévenue par e-mail. Moins de 24 heures avant une visite payée, seul l'agent peut encore la
+déplacer (règle RA18).
+
 Les agents de test reçoivent au démarrage un agenda différent pour chacun (un jour de repos, deux soirées, un
 samedi pour un agent sur deux, jamais le dimanche), prolongé jusqu'à l'horizon de réservation de 60 jours ; une
 plage retirée n'est jamais recréée. `DEMO_DISPONIBILITES=false` désactive cette étape. Un agent créé par un
@@ -234,6 +239,8 @@ page `/credits-photos`.
 | POST | `/api/v1/rendez-vous` — réserver un créneau (409 si le créneau vient d'être pris) | JWT membre |
 | PATCH | `/api/v1/rendez-vous/{id}/confirmer` · `/honorer` · `/classer` (demande dont la date est passée sans réponse) | JWT agent du rendez-vous |
 | PATCH | `/api/v1/rendez-vous/{id}/annuler` — rembourse un créneau premium payé (RA8), sauf annulation par le membre moins de 24 h avant la visite (RA14) | JWT membre ou agent du rendez-vous |
+| GET | `/api/v1/rendez-vous/{id}/creneaux` — créneaux où cette visite peut être déplacée | JWT membre ou agent du rendez-vous |
+| PATCH | `/api/v1/rendez-vous/{id}/deplacer` — changer la date d'une visite ; l'ancien créneau redevient libre (RA18), 409 si le nouveau est déjà pris | JWT membre ou agent du rendez-vous |
 | PUT / DELETE | `/api/v1/biens/{id}/favori` — ajouter ou retirer un favori (idempotent) | JWT membre |
 | GET | `/api/v1/membres/moi/favoris` — mes favoris, paginés | JWT membre |
 | GET / POST | `/api/v1/messages` — mes conversations, envoyer un message | JWT membre ou agent |

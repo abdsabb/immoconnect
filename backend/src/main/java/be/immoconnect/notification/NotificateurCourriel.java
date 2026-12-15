@@ -4,6 +4,7 @@ import be.immoconnect.entities.RendezVous;
 import be.immoconnect.entities.StatutPaiement;
 import be.immoconnect.entities.Utilisateur;
 import be.immoconnect.repositories.RendezVousRepository;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
@@ -50,25 +51,41 @@ public class NotificateurCourriel {
                 case confirme_par_agent -> envoyer(rdv.getMembre(), "confirme.membre", rdv);
                 case annule_par_membre -> envoyer(rdv.getAgent(), "annule.agent", rdv);
                 case annule_par_agent -> envoyer(rdv.getMembre(), estRembourse(rdv) ? "annule.membre.rembourse" : "annule.membre", rdv);
+                case deplace_par_membre -> envoyer(rdv.getAgent(), "deplace.agent", rdv, evenement.ancienneDate());
+                case deplace_par_agent -> envoyer(rdv.getMembre(), "deplace.membre", rdv, evenement.ancienneDate());
             }
         });
     }
 
     private void envoyer(Utilisateur destinataire, String modele, RendezVous rdv) {
+        envoyer(destinataire, modele, rdv, null);
+    }
+
+    private void envoyer(Utilisateur destinataire, String modele, RendezVous rdv, LocalDateTime ancienneDate) {
         Locale langue = Locale.of(destinataire.getLangue().getCode());
         Object[] arguments = {
                 destinataire.getPrenom(),                                                      // {0}
                 rdv.getBien().getTitre(),                                                      // {1}
-                rdv.getDateHeure().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(langue)),   // {2}
-                rdv.getDateHeure().format(DateTimeFormatter.ofPattern("HH:mm")),               // {3}
+                jour(rdv.getDateHeure(), langue),                                              // {2}
+                heure(rdv.getDateHeure()),                                                     // {3}
                 rdv.getBien().getAdresse() + ", " + rdv.getBien().getCodePostal() + " " + rdv.getBien().getVille(), // {4}
                 rdv.getAgent().getNomComplet(),                                                // {5}
                 rdv.getAgent().getTelephonePro(),                                              // {6}
                 rdv.getMembre().getNomComplet(),                                               // {7}
                 rdv.getMotif() == null ? "—" : rdv.getMotif(),                                 // {8}
-                urlSite + "/rendez-vous"                                                       // {9}
+                urlSite + "/rendez-vous",                                                      // {9}
+                ancienneDate == null ? "" : jour(ancienneDate, langue),                        // {10}
+                ancienneDate == null ? "" : heure(ancienneDate)                                // {11}
         };
         expediteur.envoyer(destinataire.getEmail(), langue, modele, arguments, "rendez-vous " + rdv.getId());
+    }
+
+    private static String jour(LocalDateTime dateHeure, Locale langue) {
+        return dateHeure.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(langue));
+    }
+
+    private static String heure(LocalDateTime dateHeure) {
+        return dateHeure.format(DateTimeFormatter.ofPattern("HH:mm"));
     }
 
     private static boolean estRembourse(RendezVous rdv) {

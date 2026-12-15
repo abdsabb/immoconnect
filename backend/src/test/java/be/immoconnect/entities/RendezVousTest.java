@@ -60,6 +60,30 @@ class RendezVousTest {
         assertThatThrownBy(() -> rdv.annuler(APRES)).isInstanceOf(TransitionInterditeException.class);
     }
 
+    /** RA18 : déplacer change la date, jamais l'état. */
+    @Test
+    void deplacerUneVisiteGardeSonEtat() {
+        RendezVous rdv = rendezVous();
+        rdv.deplacer(VISITE.plusDays(1), AVANT, false);
+        assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.demande);
+
+        rdv.confirmer(AVANT);
+        rdv.deplacer(VISITE.plusDays(2), AVANT, true);
+        assertThat(rdv.getStatut()).isEqualTo(StatutRendezVous.confirme);
+        assertThat(rdv.getDateHeure()).isEqualTo(VISITE.plusDays(2));
+    }
+
+    @Test
+    void uneVisitePasseeOuAnnuleeNeSeDeplacePas() {
+        RendezVous passee = rendezVous();
+        assertThatThrownBy(() -> passee.deplacer(APRES.plusDays(1), APRES, true)).isInstanceOf(TransitionInterditeException.class);
+
+        RendezVous annulee = rendezVous();
+        annulee.annuler(AVANT);
+        assertThatThrownBy(() -> annulee.deplacer(VISITE.plusDays(1), AVANT, false)).isInstanceOf(TransitionInterditeException.class);
+        assertThat(annulee.getDateHeure()).isEqualTo(VISITE);
+    }
+
     @Test
     void onNHonorePasUneVisiteQuiNAPasEncoreEuLieu() {
         RendezVous rdv = rendezVous();

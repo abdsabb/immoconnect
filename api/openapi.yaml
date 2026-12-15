@@ -796,6 +796,52 @@ paths:
         '403': { $ref: '#/components/responses/ErreurDroits' }
         '409': { $ref: '#/components/responses/ErreurConflit' }
         '502': { $ref: '#/components/responses/ErreurPaiement' }
+  /rendez-vous/{id}/creneaux:
+    get:
+      tags: [Rendez-vous]
+      summary: Créneaux où ce rendez-vous peut être déplacé (son membre ou son agent)
+      description: Créneaux libres de l'agent sur 31 jours, du même type que le rendez-vous, standard ou premium (règle RA18).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Créneaux libres
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Creneau' }
+        '403': { $ref: '#/components/responses/ErreurDroits' }
+        '409': { $ref: '#/components/responses/ErreurConflit' }
+  /rendez-vous/{id}/deplacer:
+    patch:
+      tags: [Rendez-vous]
+      summary: Déplacer un rendez-vous à un autre créneau (son membre ou son agent)
+      description: >
+        Seule la date change : le statut et le paiement restent les mêmes, l'ancien créneau
+        redevient libre et l'autre personne est prévenue par e-mail (règle RA18). Le nouveau
+        créneau doit être du même type, standard ou premium. Le membre ne déplace plus une
+        visite payée moins de 24 heures avant sa date. Créneau déjà pris : erreur 409.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dateHeure]
+              properties:
+                dateHeure: { type: string, format: date-time, example: '2026-12-18T10:30:00' }
+      responses:
+        '200':
+          description: Rendez-vous déplacé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RendezVous' }
+        '403': { $ref: '#/components/responses/ErreurDroits' }
+        '409': { $ref: '#/components/responses/ErreurConflit' }
+        '422': { $ref: '#/components/responses/ErreurValidation' }
   /rendez-vous/{id}/classer:
     patch:
       tags: [Rendez-vous]

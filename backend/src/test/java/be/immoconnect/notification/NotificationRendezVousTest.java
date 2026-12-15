@@ -101,6 +101,38 @@ class NotificationRendezVousTest {
         assertThat(pourLAgente.texte()).contains("Hugo Lefebvre heeft het bezoek");
     }
 
+    /** RA18 : celui qui n'a pas déplacé la visite reçoit l'ancienne et la nouvelle date, dans sa langue. */
+    @Test
+    void leDeplacementPrevientLAutrePersonne() throws Exception {
+        String membre = inscrire("Simon", "Jade", "jade.simon@test.immoconnect.be", "fr");
+        String ancien = premierCreneauStandard(membre);
+        int id = corps(reserver(membre, ancien).andExpect(status().isCreated())).get("id").asInt();
+        dernierEnvoi();
+
+        reset(messagerie);
+        String nouveau = deplacerAuPremierCreneau(id, membre);
+        CourrielRecu pourLAgente = dernierEnvoi();
+        assertThat(pourLAgente.destinataires()).containsExactly(AGENTE);
+        assertThat(pourLAgente.sujet()).startsWith("[ImmoConnect] Bezoek verplaatst");
+        assertThat(pourLAgente.texte()).contains("Jade Simon heeft het bezoek",
+                "om " + ancien.substring(11, 16), "om " + nouveau.substring(11, 16));
+
+        reset(messagerie);
+        deplacerAuPremierCreneau(id, connecter(AGENTE));
+        CourrielRecu pourLeMembre = dernierEnvoi();
+        assertThat(pourLeMembre.destinataires()).containsExactly("jade.simon@test.immoconnect.be");
+        assertThat(pourLeMembre.sujet()).startsWith("[ImmoConnect] Votre visite est déplacée");
+        assertThat(pourLeMembre.texte()).contains("Aurore Fontaine a dû déplacer votre visite", "Ancienne date : ", "Nouvelle date : ");
+    }
+
+    private String deplacerAuPremierCreneau(int id, String jeton) throws Exception {
+        String creneau = corps(mvc.perform(get("/api/v1/rendez-vous/" + id + "/creneaux").header("Authorization", "Bearer " + jeton))
+                .andExpect(status().isOk())).get(0).get("dateHeure").asString();
+        mvc.perform(patch("/api/v1/rendez-vous/" + id + "/deplacer").header("Authorization", "Bearer " + jeton)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"dateHeure\":\"" + creneau + "\"}")).andExpect(status().isOk());
+        return creneau;
+    }
+
     /** E2 : l'envoi échoue, il est retenté trois fois, et le rendez-vous reste valide. */
     @Test
     void unePanneDeMessagerieNEmpechePasLaPriseDeRendezVous() throws Exception {

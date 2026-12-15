@@ -7,6 +7,7 @@ import { changerStatut, chargerRendezVous, formatHeure, formatJour, formatMontan
 import { erreursApi } from '../components/Formulaire'
 import AgendaAgent from '../components/AgendaAgent'
 import Disponibilites from '../components/Disponibilites'
+import DeplacerVisite from '../components/DeplacerVisite'
 import { chargerDisponibilites } from '../services/disponibilites'
 
 // Badges alignés sur l'énumération StatutRendezVous (diagramme d'état-transition)
@@ -28,6 +29,11 @@ function messageAnnulation(rdv, role) {
   return 'rdv.confirmerAnnulationPayee'
 }
 
+// RA18 : trop tard pour le membre quand sa visite payée n'est plus remboursable ; l'agent, lui, peut toujours la déplacer
+function deplacable(rdv, role) {
+  return role === 'agent' || rdv.paiement?.statut !== 'reussi' || new Date(rdv.remboursableJusquA) > new Date()
+}
+
 function actionsPossibles(rdv, role) {
   const futur = new Date(rdv.dateHeure) > new Date()
   const actif = rdv.statut === 'demande' || rdv.statut === 'confirme'
@@ -36,6 +42,7 @@ function actionsPossibles(rdv, role) {
   if (role === 'agent' && rdv.statut === 'confirme' && !futur) actions.push('honorer')
   // Demande restée sans réponse jusqu'à sa date : elle ne se confirme plus, l'agent la classe
   if (role === 'agent' && rdv.statut === 'demande' && !futur) actions.push('classer')
+  if (actif && futur && deplacable(rdv, role)) actions.push('deplacer')
   if (actif && futur) actions.push('annuler')
   return actions
 }
@@ -49,6 +56,8 @@ export default function MesRendezVous() {
   const queryClient = useQueryClient()
   const [erreur, setErreur] = useState(null)
   const [vue, setVue] = useState('liste')
+  const [aDeplacer, setADeplacer] = useState(null)
+  const [succes, setSucces] = useState(null)
   // Un clic sur l'agenda mène au rendez-vous dans la liste, où se prennent les décisions
   const choisir = (id) => {
     setVue('liste')
@@ -70,7 +79,10 @@ export default function MesRendezVous() {
   const sansDisponibilite = disponibilites.data && !disponibilites.data.some((d) => new Date(d.fin) > new Date())
   const transition = useMutation({
     mutationFn: ({ id, action }) => changerStatut(id, action),
-    onMutate: () => setErreur(null),
+    onMutate: () => {
+      setErreur(null)
+      setSucces(null)
+    },
     onError: (e) => setErreur(erreursApi(e, t).message),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['rendez-vous'] })
@@ -79,9 +91,20 @@ export default function MesRendezVous() {
   })
 
   const executer = (rdv, action) => {
+    if (action === 'deplacer') {
+      setErreur(null)
+      setSucces(null)
+      setADeplacer(aDeplacer === rdv.id ? null : rdv.id)
+      return
+    }
     if (action === 'annuler' && !window.confirm(t(messageAnnulation(rdv, role)))) return
     if (action === 'classer' && !window.confirm(t('rdv.confirmerClassement'))) return
     transition.mutate({ id: rdv.id, action })
+  }
+
+  const visiteDeplacee = (rdv) => {
+    setADeplacer(null)
+    setSucces(t('rdv.deplacement.reussi', { date: `${formatJour(rdv.dateHeure, langue)} ${formatHeure(rdv.dateHeure, langue)}` }))
   }
 
   const aVenir = (data ?? []).filter((r) => new Date(r.dateHeure) > new Date()).reverse()
@@ -92,6 +115,7 @@ export default function MesRendezVous() {
       <h1 className="text-3xl font-bold text-nuit">{t(role === 'agent' ? 'rdv.agenda' : 'rdv.mesVisites')}</h1>
 
       {erreur && <p role="alert" className="mt-6 rounded-lg bg-erreur/10 text-erreur px-4 py-3">{erreur}</p>}
+      {succes && <p role="status" className="mt-6 rounded-lg bg-succes/10 text-succes px-4 py-3 font-semibold">{succes}</p>}
       {role === 'admin' && <p className="mt-6 text-gray-600">{t('rdv.reserveAuxMembres')}</p>}
       {isPending && role !== 'admin' && <p className="mt-6 text-gray-500">{t('commun.chargement')}</p>}
       {isError && <p role="alert" className="mt-6 text-erreur">{t('commun.erreurReseau')}</p>}
@@ -120,7 +144,8 @@ export default function MesRendezVous() {
       {data && vue === 'liste' && (
         <>
           <Liste titre={t('rdv.aVenir')} vide={t('rdv.aucunAVenir')} rendezVous={aVenir} role={role} langue={langue}
-            executer={executer} enCours={transition.isPending} />
+            executer={executer} enCours={transition.isPending} aDeplacer={aDeplacer}
+            onDeplace={visiteDeplacee} onFermer={() => setADeplacer(null)} />
           <Liste titre={t('rdv.passes')} vide={t('rdv.aucunPasse')} rendezVous={passes} role={role} langue={langue}
             executer={executer} enCours={transition.isPending} />
           {role === 'membre' && (
@@ -132,7 +157,7 @@ export default function MesRendezVous() {
   )
 }
 
-function Liste({ titre, vide, rendezVous, role, langue, executer, enCours }) {
+function Liste({ titre, vide, rendezVous, role, langue, executer, enCours, aDeplacer, onDeplace, onFermer }) {
   const { t } = useTranslation()
   return (
     <>
@@ -173,14 +198,17 @@ function Liste({ titre, vide, rendezVous, role, langue, executer, enCours }) {
               <div className="mt-4 flex flex-wrap gap-2">
                 {actionsPossibles(rdv, role).map((action) => (
                   <button key={action} type="button" disabled={enCours} onClick={() => executer(rdv, action)}
+                    aria-expanded={action === 'deplacer' ? aDeplacer === rdv.id : undefined}
                     className={`rounded-lg px-4 py-2 font-titre font-semibold disabled:opacity-60 ${
-                      action === 'annuler' || action === 'classer' ? 'border-2 border-erreur text-erreur hover:bg-erreur/10' : 'bg-turquoise text-white hover:bg-turquoise/90'
+                      action === 'annuler' || action === 'classer' ? 'border-2 border-erreur text-erreur hover:bg-erreur/10'
+                        : action === 'deplacer' ? 'border-2 border-turquoise text-turquoise hover:bg-turquoise/10' : 'bg-turquoise text-white hover:bg-turquoise/90'
                     }`}>
                     {t(`rdv.action.${action}`)}
                   </button>
                 ))}
               </div>
             )}
+            {aDeplacer === rdv.id && <DeplacerVisite rdv={rdv} role={role} onDeplace={onDeplace} onFermer={onFermer} />}
           </li>
         ))}
       </ul>

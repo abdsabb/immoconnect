@@ -308,7 +308,18 @@
       "confirmer": "Confirm",
       "annuler": "Cancel",
       "honorer": "Visit completed",
-      "classer": "Close without follow-up"
+      "classer": "Close without follow-up",
+      "deplacer": "Move"
+    },
+    "deplacement": {
+      "titre": "Move the visit",
+      "explicationMembre": "Choose another free slot. Your previous slot becomes free again and the agent is notified by e-mail.",
+      "explicationAgent": "Choose another free slot in your schedule. The previous slot becomes free again and the member is notified by e-mail.",
+      "aucun": "No other free slot in the coming weeks.",
+      "nouvelleDate": "New date",
+      "valider": "Move the visit here",
+      "fermer": "Keep the current date",
+      "reussi": "Visit moved to {{date}}. The previous slot is free again."
     },
     "confirmerAnnulation": "Cancel this visit?",
     "confirmerAnnulationPayee": "Cancel this visit? The premium slot payment will be refunded.",
