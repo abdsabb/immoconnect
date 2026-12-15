@@ -23,6 +23,17 @@ export async function changerStatut(id, action) {
   return data
 }
 
+// RA18 : les créneaux où cette visite peut aller — même agent, même type (gratuit ou premium)
+export async function chargerCreneauxPourDeplacer(id) {
+  const { data } = await api.get(`/rendez-vous/${id}/creneaux`)
+  return data
+}
+
+export async function deplacer(id, dateHeure) {
+  const { data } = await api.patch(`/rendez-vous/${id}/deplacer`, { dateHeure })
+  return data
+}
+
 export async function chargerConfigPaiement() {
   const { data } = await api.get('/paiements/config')
   return data
