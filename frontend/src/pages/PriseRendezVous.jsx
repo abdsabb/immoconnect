@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { chargerBien } from '../services/biens'
 import {
-  chargerConfigPaiement, chargerCreneaux, formatHeure, formatJour, formatMontant, jourDe, preparerPaiement, reserver,
+  chargerConfigPaiement, chargerCreneaux, formatHeure, formatJour, formatMontant, preparerPaiement, reserver,
 } from '../services/rendezVous'
 import { BoutonPrincipal, Champ, classeInput, erreursApi } from '../components/Formulaire'
+import ChoixCreneau from '../components/ChoixCreneau'
 import PaiementStripe from '../components/PaiementStripe'
 import { conversion } from '../services/mesure'
 import PaiementSimule from '../components/PaiementSimule'
@@ -39,15 +40,6 @@ export default function PriseRendezVous() {
   const bien = useQuery({ queryKey: ['bien', id], queryFn: () => chargerBien(id) })
   const creneaux = useQuery({ queryKey: ['creneaux', id], queryFn: () => chargerCreneaux(id), enabled: estMembre })
   const paiement = useQuery({ queryKey: ['paiement-config'], queryFn: chargerConfigPaiement, staleTime: Infinity, enabled: estMembre })
-
-  const jours = useMemo(() => {
-    const parJour = new Map()
-    for (const c of creneaux.data ?? []) {
-      if (!parJour.has(jourDe(c.dateHeure))) parJour.set(jourDe(c.dateHeure), [])
-      parJour.get(jourDe(c.dateHeure)).push(c)
-    }
-    return [...parJour.values()]
-  }, [creneaux.data])
 
   // A2 (créneau pris entre-temps) ramène au choix du créneau ; E3 (bien retiré) renvoie vers la recherche
   const traiterEchec = (e, dejaPaye = false) => {
@@ -178,23 +170,7 @@ export default function PriseRendezVous() {
           {creneaux.isPending && <p className="text-gray-500">{t('commun.chargement')}</p>}
           {creneaux.isError && <p role="alert" className="text-erreur">{erreursApi(creneaux.error, t).message}</p>}
           {creneaux.data?.length === 0 && <p className="text-gray-600">{t('rdv.aucunCreneau')}</p>}
-          {jours.map((creneauxDuJour) => (
-            <fieldset key={jourDe(creneauxDuJour[0].dateHeure)}>
-              <legend className="font-titre font-bold text-nuit first-letter:uppercase">{formatJour(creneauxDuJour[0].dateHeure, langue)}</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {creneauxDuJour.map((c) => (
-                  <button key={c.dateHeure} type="button" onClick={() => setCreneau(c)} aria-pressed={creneau?.dateHeure === c.dateHeure}
-                    className={`rounded-lg border-2 px-3 py-2 text-sm font-semibold ${
-                      creneau?.dateHeure === c.dateHeure ? 'border-corail bg-corail text-white'
-                        : c.type === 'premium' ? 'border-ambre text-nuit hover:bg-ambre/20' : 'border-gray-300 text-nuit hover:bg-perle'
-                    }`}>
-                    {formatHeure(c.dateHeure, langue)}
-                    {c.type === 'premium' && <span className="ml-2 text-xs font-normal">{t('rdv.premium')} · {formatMontant(c.prix, langue)}</span>}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          <ChoixCreneau creneaux={creneaux.data ?? []} choisi={creneau} onChoix={setCreneau} />
           {creneau && (
             <form onSubmit={(e) => { e.preventDefault(); setErreur(null); setEtape('recapitulatif') }} className="space-y-4 border-t border-gray-200 pt-6">
               <Champ label={t('rdv.motif')}>
