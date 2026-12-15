@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 @OpenAPIDefinition(
-        info = @Info(title = "ImmoConnect API", version = "1.0.0",
+        info = @Info(title = "ImmoConnect API", version = "1.1.0",
                 description = "API RESTful de la plateforme ImmoConnect : catalogue des biens, rendez-vous de visite, "
                         + "paiements Stripe, blog, traductions et Open Data. Erreurs au format problem+json (RFC 7807).",
                 contact = @Contact(name = "Abdulrahman Sabbagh", url = "https://github.com/abdsabb/immoconnect")),

@@ -6,7 +6,7 @@ info:
     consultation des biens, favoris, messagerie, prise de rendez-vous de visite
     avec créneaux premium payants (Stripe), blog et volet Open Data.
     Documentation générée avec springdoc-openapi et servie par Swagger UI.
-  version: 1.0.0
+  version: 1.1.0
   contact:
     name: ImmoConnect — support API
     email: api@immoconnect.be

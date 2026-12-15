@@ -344,7 +344,7 @@ Tant que `MATOMO_SITE_ID` est vide, le site ne charge pas Matomo.
 - **`main`** : version stable — contient toujours la dernière version validée, fusion depuis `dev` par pull request
 - **`dev`** : développement en cours
 - Messages de commit conventionnels : `feat:`, `fix:`, `test:`, `docs:`, `ci:`, `chore:` — un commit = un changement cohérent
-- Releases : `v0.1.0-alpha` (MVP : authentification, profil, navigation, design, catalogue) · `v0.2.0-beta` (intégrations : Stripe, rendez-vous, messagerie) · `v1.0.0` (version déployée présentée à la défense)
+- Releases : `v0.1.0-alpha` (MVP : authentification, profil, navigation, design, catalogue) · `v0.2.0-beta` (intégrations : Stripe, rendez-vous, messagerie) · `v1.0.0` (version déployée présentée à la défense) · `v1.1.0` (agenda par disponibilités des agents)
 
 ## Livrables associés (Chamilo)
 
