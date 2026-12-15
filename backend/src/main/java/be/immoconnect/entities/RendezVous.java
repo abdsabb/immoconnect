@@ -18,14 +18,19 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Rendez-vous de visite d'un bien — table rendez_vous.
  * Le cycle de vie (pattern State) applique le diagramme d'état-transition : seules les
  * transitions de ce diagramme sont acceptées (RA1), et confirmation/annulation ne sont
  * possibles qu'avant la date de la visite (RA2).
+ * <p>
+ * DynamicUpdate : seules les colonnes modifiées sont écrites. Une confirmation simultanée d'un déplacement (RA18)
+ * change le statut sans réécrire l'ancienne date.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "rendez_vous")
 @Getter
 @Setter
@@ -87,6 +92,27 @@ public class RendezVous {
         exigerTransition(statut == StatutRendezVous.demande || statut == StatutRendezVous.confirme, "annuler");
         exigerDateFuture("annuler", maintenant);
         this.statut = StatutRendezVous.annule;
+    }
+
+    /**
+     * RA18 : déplace la visite à une autre date. Ce n'est pas une transition : une demande reste une demande, une
+     * visite confirmée reste confirmée — l'agent a lui-même ouvert la plage du nouveau créneau.
+     */
+    public void deplacer(LocalDateTime nouvelleDate, LocalDateTime maintenant, boolean parLAgent) {
+        exigerDeplacable(maintenant, parLAgent);
+        this.dateHeure = nouvelleDate;
+    }
+
+    /**
+     * Seule une visite à venir se déplace. Moins de 24 heures avant une visite payée, le membre ne peut plus la
+     * déplacer : il lui suffirait sinon de la repousser puis de l'annuler pour être remboursé malgré RA14.
+     */
+    public void exigerDeplacable(LocalDateTime maintenant, boolean parLAgent) {
+        exigerTransition(statut == StatutRendezVous.demande || statut == StatutRendezVous.confirme, "déplacer");
+        exigerDateFuture("déplacer", maintenant);
+        if (estPremium() && !remboursable(maintenant, parLAgent)) {
+            throw new TransitionInterditeException("Une visite payée ne se déplace plus moins de 24 heures avant sa date (RA18)");
+        }
     }
 
     /** Transition confirme -> honore, uniquement une fois la date de la visite passée (RA2). */

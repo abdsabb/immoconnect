@@ -4,6 +4,7 @@ import static be.immoconnect.controllers.RequeteHttp.adresseIp;
 
 import be.immoconnect.dto.Creneau;
 import be.immoconnect.dto.RendezVousResume;
+import be.immoconnect.dto.RequeteDeplacement;
 import be.immoconnect.dto.RequeteRendezVous;
 import be.immoconnect.security.ConfigurationJwt;
 import be.immoconnect.services.ServiceRendezVous;
@@ -85,6 +86,22 @@ public class RendezVousControleur {
             description = "Transition demande/confirme → annule, possible uniquement avant la date de la visite.")
     public RendezVousResume annuler(@AuthenticationPrincipal Jwt jeton, @PathVariable Integer id, HttpServletRequest http) {
         return service.annuler(id, identifiant(jeton), adresseIp(http));
+    }
+
+    @GetMapping("/rendez-vous/{id}/creneaux")
+    @Operation(summary = "Créneaux où ce rendez-vous peut être déplacé (son membre ou son agent)",
+            description = "Créneaux libres de l'agent sur 31 jours, du même type que le rendez-vous : standard ou premium (RA18).")
+    public List<Creneau> creneauxPourDeplacer(@AuthenticationPrincipal Jwt jeton, @PathVariable Integer id) {
+        return service.creneauxPourDeplacer(id, identifiant(jeton));
+    }
+
+    @PatchMapping("/rendez-vous/{id}/deplacer")
+    @Operation(summary = "Déplacer un rendez-vous à un autre créneau (son membre ou son agent)",
+            description = "Le statut et le paiement ne changent pas, l'ancien créneau redevient libre et l'autre personne est prévenue "
+                    + "par e-mail (RA18). Créneau déjà pris, ou visite payée à moins de 24 heures pour le membre : 409.")
+    public RendezVousResume deplacer(@AuthenticationPrincipal Jwt jeton, @PathVariable Integer id,
+                                     @Valid @RequestBody RequeteDeplacement requete, HttpServletRequest http) {
+        return service.deplacer(id, identifiant(jeton), requete.dateHeure(), adresseIp(http));
     }
 
     @PatchMapping("/rendez-vous/{id}/classer")

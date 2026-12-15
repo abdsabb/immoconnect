@@ -2,12 +2,14 @@ package be.immoconnect.repositories;
 
 import be.immoconnect.entities.RendezVous;
 import be.immoconnect.entities.StatutRendezVous;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface RendezVousRepository extends JpaRepository<RendezVous, Integer> {
@@ -23,6 +25,15 @@ public interface RendezVousRepository extends JpaRepository<RendezVous, Integer>
 
     @EntityGraph(attributePaths = {"membre", "agent", "bien", "paiement"})
     Optional<RendezVous> findWithDetailsById(Integer id);
+
+    /** L'agent dont l'agenda porte ce rendez-vous : c'est lui qu'il faut verrouiller avant de lire le rendez-vous. */
+    @Query("select r.agent.id from RendezVous r where r.id = :id")
+    Optional<Integer> agentDuRendezVous(Integer id);
+
+    /** Relit le rendez-vous sous verrou : une annulation validée entre-temps est vue avant de le déplacer. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from RendezVous r where r.id = :id")
+    Optional<RendezVous> verrouiller(Integer id);
 
     /** Visites d'un membre qui occupent encore un créneau après l'instant donné. */
     @EntityGraph(attributePaths = {"membre", "agent", "bien", "paiement"})

@@ -117,7 +117,10 @@ public class ServiceRendezVous {
         if (fin.isAfter(debut.plusDays(PERIODE_MAX_JOURS - 1))) {
             throw new DonneeInvalideException("au", "la période ne peut dépasser " + PERIODE_MAX_JOURS + " jours");
         }
-        Integer agentId = bien.getAgent().getId();
+        return creneauxLibresDeLAgent(bien.getAgent().getId(), debut, fin);
+    }
+
+    private List<Creneau> creneauxLibresDeLAgent(Integer agentId, LocalDate debut, LocalDate fin) {
         Set<LocalDateTime> occupes = new HashSet<>(rendezVous.creneauxOccupes(agentId,
                 RendezVousRepository.ACTIFS, debut.atStartOfDay(), fin.atTime(LocalTime.MAX)));
         return disponibilites.dansLaPeriode(agentId, debut.atStartOfDay(), fin.plusDays(1).atStartOfDay()).stream()
@@ -227,11 +230,59 @@ public class ServiceRendezVous {
     @Transactional
     public RendezVousResume annuler(Integer id, Integer utilisateurId, String ip) {
         RendezVous rdv = charger(id);
-        boolean parLAgent = rdv.getAgent().getId().equals(utilisateurId);
-        if (!parLAgent && !rdv.getMembre().getId().equals(utilisateurId)) {
-            throw new OperationInterditeException("Ce rendez-vous ne vous appartient pas");
-        }
+        boolean parLAgent = estLAgent(rdv, utilisateurId);
         annuler(rdv, parLAgent, ip);
+        return parLAgent ? RendezVousResume.pourAgent(rdv) : RendezVousResume.pourMembre(rdv);
+    }
+
+    /**
+     * Créneaux où déplacer ce rendez-vous : ceux que son agent a encore libres, du même type (RA18), hors des heures
+     * où le membre a déjà une autre visite.
+     */
+    @Transactional(readOnly = true)
+    public List<Creneau> creneauxPourDeplacer(Integer id, Integer utilisateurId) {
+        RendezVous rdv = charger(id);
+        rdv.exigerDeplacable(maintenant(), estLAgent(rdv, utilisateurId));
+        bienVisitable(rdv.getBien().getId());
+        Set<LocalDateTime> visitesDuMembre = new HashSet<>(rendezVous.findByMembreIdAndStatutInAndDateHeureAfter(
+                rdv.getMembre().getId(), RendezVousRepository.ACTIFS, maintenant()).stream().map(RendezVous::getDateHeure).toList());
+        LocalDate debut = grille.aujourdHui();
+        return creneauxLibresDeLAgent(rdv.getAgent().getId(), debut, debut.plusDays(PERIODE_MAX_JOURS - 1)).stream()
+                .filter(creneau -> grille.estPremium(creneau.dateHeure()) == rdv.estPremium())
+                .filter(creneau -> !visitesDuMembre.contains(creneau.dateHeure()))
+                .toList();
+    }
+
+    /**
+     * RA18 : le membre ou l'agent déplace la visite. Une seule ligne change de date : l'ancien créneau est libre dès
+     * la validation, et il n'existe aucun instant où le membre a deux visites, ou plus aucune.
+     * <p>
+     * Le nouveau créneau suit les mêmes règles qu'une réservation (RA15, RA17, agenda verrouillé). Il doit être du même
+     * type que l'ancien : un déplacement ne demande ni supplément ni remboursement, le paiement reste attaché à la visite.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RendezVousResume deplacer(Integer id, Integer utilisateurId, LocalDateTime nouvelleDate, String ip) {
+        Integer agentId = rendezVous.agentDuRendezVous(id).orElseThrow(() -> new RessourceIntrouvableException("Rendez-vous", id));
+        verrouillerAgenda(agentId);
+        RendezVous rdv = rendezVous.verrouiller(id).orElseThrow(() -> new RessourceIntrouvableException("Rendez-vous", id));
+        boolean parLAgent = estLAgent(rdv, utilisateurId);
+        rdv.exigerDeplacable(maintenant(), parLAgent);
+
+        LocalDateTime ancienneDate = rdv.getDateHeure();
+        if (nouvelleDate.equals(ancienneDate)) {
+            throw new DonneeInvalideException("dateHeure", "la visite est déjà prévue à cette date");
+        }
+        Bien bien = bienVisitable(rdv.getBien().getId());
+        exigerReservable(bien, nouvelleDate);
+        if (grille.estPremium(nouvelleDate) != rdv.estPremium()) {
+            throw new DonneeInvalideException("dateHeure", "une visite gratuite se déplace vers un créneau gratuit, une visite payée vers un créneau premium");
+        }
+        exigerCreneauLibre(rdv.getMembre(), bien, nouvelleDate);
+
+        rdv.deplacer(nouvelleDate, maintenant(), parLAgent);
+        audit.enregistrer(parLAgent ? rdv.getAgent() : rdv.getMembre(), "deplacement_rdv", "rendez_vous#" + id, ip);
+        evenements.publishEvent(new EvenementRendezVous(id, parLAgent ? EvenementRendezVous.Type.deplace_par_agent
+                : EvenementRendezVous.Type.deplace_par_membre, ancienneDate));
         return parLAgent ? RendezVousResume.pourAgent(rdv) : RendezVousResume.pourMembre(rdv);
     }
 
@@ -449,7 +500,10 @@ public class ServiceRendezVous {
      * du même créneau, la seconde attend, voit le rendez-vous de la première et est refusée (A2).
      */
     private void verrouillerAgenda(Bien bien) {
-        Integer agentId = bien.getAgent().getId();
+        verrouillerAgenda(bien.getAgent().getId());
+    }
+
+    private void verrouillerAgenda(Integer agentId) {
         agents.verrouiller(agentId).orElseThrow(() -> new RessourceIntrouvableException("Agent", agentId));
     }
 
@@ -458,7 +512,7 @@ public class ServiceRendezVous {
             throw new CreneauIndisponibleException("Ce créneau vient d'être réservé par un autre membre.");
         }
         if (rendezVous.existsByMembreIdAndDateHeureAndStatutIn(membre.getId(), dateHeure, RendezVousRepository.ACTIFS)) {
-            throw new CreneauIndisponibleException("Vous avez déjà une visite prévue à cette date.");
+            throw new CreneauIndisponibleException("Le membre a déjà une visite prévue à cette date.");
         }
     }
 
@@ -489,6 +543,17 @@ public class ServiceRendezVous {
 
     private RendezVous charger(Integer id) {
         return rendezVous.findWithDetailsById(id).orElseThrow(() -> new RessourceIntrouvableException("Rendez-vous", id));
+    }
+
+    /** Le rendez-vous n'est accessible qu'à son agent (vrai) et à son membre (faux) ; tout autre compte est refusé. */
+    private static boolean estLAgent(RendezVous rdv, Integer utilisateurId) {
+        if (rdv.getAgent().getId().equals(utilisateurId)) {
+            return true;
+        }
+        if (!rdv.getMembre().getId().equals(utilisateurId)) {
+            throw new OperationInterditeException("Ce rendez-vous ne vous appartient pas");
+        }
+        return false;
     }
 
     /** Contrôle de propriété côté serveur : le rôle agent ne suffit pas, il faut être l'agent de CE rendez-vous. */
